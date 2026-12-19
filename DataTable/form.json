@@ -138,6 +138,14 @@
                             {
                                 "caption": "Date",
                                 "value": "date"
+                            },
+                            {
+                                "caption": "Time",
+                                "value": "time"
+                            },
+                            {
+                                "caption": "Date and time",
+                                "value": "datetime"
                             }
                         ],
                         "visible": false
@@ -412,6 +420,14 @@
                             {
                                 "caption": "Date",
                                 "value": "date"
+                            },
+                            {
+                                "caption": "Time",
+                                "value": "time"
+                            },
+                            {
+                                "caption": "Date and time",
+                                "value": "datetime"
                             }
                         ],
                         "visible": false

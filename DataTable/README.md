@@ -73,18 +73,26 @@ change of type, display or options in the dialog adjusts them:
 
 | Setting | Applies to |
 |---|---|
-| Display | String: single line, multi-line or date |
+| Display | String: single line, multi-line or date. Integer: number, date, time or date and time |
 | Lines | Data fields, multi-line String: initial height |
-| Options | String (single line), Integer, Boolean: makes the field a selection |
-| Minimum, maximum | Float, Integer without options |
+| Options | String (single line), Integer (number), Boolean: makes the field a selection |
+| Minimum, maximum | Float, Integer (number) without options |
 | Decimals | Float |
-| Prefix, suffix | Integer, Float, e.g. `CHF` or `%` |
+| Prefix, suffix | Integer (number), Float, e.g. `CHF` or `%` |
 | Case-sensitive key | Key fields of type String |
 | Filter in list | Fields with options and Boolean fields |
 
 Options are entered as `value=Label; value2=Label 2` or one per line. Without
 `=`, value and label are the same. The values must match the type, e.g.
 `1=Low; 2=High` for an Integer or `true=Done; false=Open` for a Boolean.
+
+An Integer displayed as date, time or date and time holds a Unix timestamp in
+seconds (e.g. `time()`), like the Symcon profiles `~UnixTimestamp…`. The tile
+shows and enters it in the local time of the device. "Date" stores midnight;
+"Time" keeps the date of the previous value, a new value gets today's date.
+Sorting follows the timestamp. Default value and script functions accept the
+number as well as text such as `2026-12-24`, `24.12.2026 18:30` or `18:30`
+(today).
 
 Only one field can be the filter. Boolean fields without options are filtered
 by yes/no.
@@ -199,7 +207,8 @@ $r = DATAT_DeleteRecord($id, ['customer-no' => 1043]);
 `$OriginalKey`, key fields can be changed as well.
 
 `Export()` always returns all records, regardless of a filter in the tile.
-Values have the type of the field; dates are strings `YYYY-MM-DD`, empty numbers
+Values have the type of the field; dates of String fields are strings
+`YYYY-MM-DD`, date and time of Integer fields are Unix timestamps, empty numbers
 are `null`.
 
 `Import()` is an atomic merge: new records are added, existing records with the
@@ -242,5 +251,8 @@ This module is free of charge. Donations to support the author are gratefully
 accepted: PayPal to ueli.schweizer@cassanis.fr
 
 ## 10. Changelog
+
+**1.2 Build 3:** Integer fields can be displayed and edited as date, time or date
+and time (Unix timestamp).
 
 **1.2 Build 2:** Initial release.

@@ -75,12 +75,12 @@ passen; ein Wechsel von Typ, Darstellung oder Optionen im Dialog passt sie an:
 
 | Einstellung | Gilt für |
 |---|---|
-| Darstellung | String: einzeilig, mehrzeilig oder Datum |
+| Darstellung | String: einzeilig, mehrzeilig oder Datum. Integer: Zahl, Datum, Zeit oder Datum und Zeit |
 | Zeilen | Datenfelder, String mehrzeilig: anfängliche Höhe |
-| Optionen | String (einzeilig), Integer, Boolean: macht das Feld zur Auswahl |
-| Minimum, Maximum | Float, Integer ohne Optionen |
+| Optionen | String (einzeilig), Integer (Zahl), Boolean: macht das Feld zur Auswahl |
+| Minimum, Maximum | Float, Integer (Zahl) ohne Optionen |
 | Nachkommastellen | Float |
-| Präfix, Suffix | Integer, Float, z. B. `CHF` oder `%` |
+| Präfix, Suffix | Integer (Zahl), Float, z. B. `CHF` oder `%` |
 | Schlüssel unterscheidet Gross/Klein | Schlüsselfelder vom Typ String |
 | Filter in der Liste | Felder mit Optionen und Boolean-Felder |
 
@@ -88,6 +88,14 @@ Optionen werden als `Wert=Bezeichnung; Wert2=Bezeichnung 2` oder eine pro Zeile
 erfasst. Ohne `=` sind Wert und Bezeichnung gleich. Die Werte müssen zum Typ
 passen, z. B. `1=Tief; 2=Hoch` bei einem Integer oder `true=Fertig; false=Offen`
 bei einem Boolean.
+
+Ein Integer mit der Darstellung Datum, Zeit oder Datum und Zeit enthält einen
+Unix-Zeitstempel in Sekunden (z. B. `time()`), wie die Symcon-Profile
+`~UnixTimestamp…`. Die Kachel zeigt und erfasst ihn in der Ortszeit des Geräts.
+Bei «Datum» speichert sie Mitternacht; bei «Zeit» bleibt das Datum des
+bisherigen Werts erhalten, ein neuer Wert erhält das heutige Datum. Sortiert
+wird nach dem Zeitstempel. Standardwert und Scriptfunktionen akzeptieren neben
+der Zahl auch Text wie `2026-12-24`, `24.12.2026 18:30` oder `18:30` (heute).
 
 Nur ein Feld kann als Filter dienen. Boolean-Felder ohne Optionen werden nach
 Ja/Nein gefiltert.
@@ -208,8 +216,9 @@ Schlüssel aus `Key`, oder, wenn dieser leer ist, über die Schlüsselfelder in
 `$Changes`. Mit `$OriginalKey` lassen sich auch Schlüsselfelder ändern.
 
 `Export()` liefert immer alle Datensätze, unabhängig von einem Filter in der
-Kachel. Die Werte haben den Typ des Feldes; ein Datum ist ein String
-`YYYY-MM-DD`, leere Zahlen sind `null`.
+Kachel. Die Werte haben den Typ des Feldes; ein Datum eines String-Feldes ist
+ein String `YYYY-MM-DD`, Datum und Zeit eines Integer-Feldes ein
+Unix-Zeitstempel, leere Zahlen sind `null`.
 
 `Import()` ist ein atomarer Merge: Neue Datensätze werden ergänzt, bestehende
 mit gleichem Schlüssel erhalten die übergebenen Felder, identische bleiben
@@ -254,5 +263,8 @@ Dieses Modul ist kostenlos. Schenkungen als Unterstützung für den Autor werden
 gerne angenommen: PayPal an ueli.schweizer@cassanis.fr
 
 ## 10. Änderungen
+
+**1.2 Build 3:** Integer-Felder lassen sich als Datum, Zeit oder Datum und Zeit
+(Unix-Zeitstempel) darstellen und bearbeiten.
 
 **1.2 Build 2:** Erstveröffentlichung.

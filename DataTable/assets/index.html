@@ -107,7 +107,7 @@ tbody tr.more:hover{background:transparent}
 .ro-val{padding:7px 0;white-space:pre-wrap;overflow-wrap:anywhere;color:var(--muted)}
 .field.ro.top>label{padding-top:7px}
 .ctl{display:flex;align-items:center;gap:6px;min-width:0}
-.ctl input[type=text],.ctl input[type=number],.ctl input[type=date],.ctl select,.ctl textarea{
+.ctl input[type=text],.ctl input[type=number],.ctl input[type=date],.ctl input[type=time],.ctl input[type=datetime-local],.ctl select,.ctl textarea{
  width:100%;min-width:0;border:0;border-bottom:1px solid var(--line);background:transparent;padding:6px 2px;outline:none;border-radius:0}
 .ctl textarea{resize:vertical;border:1px solid var(--line);border-radius:6px;padding:7px 9px;background:var(--input);line-height:1.45}
 .ctl select{cursor:pointer}
@@ -116,8 +116,8 @@ tbody tr.more:hover{background:transparent}
 .ctl .suffix{color:var(--muted);padding:0 2px 0 4px;white-space:nowrap}
 .ctl .prefix{color:var(--muted);padding:0 4px 0 2px;white-space:nowrap}
 .ctl input[type=number]{text-align:right}
-.ctl input[type=date]{text-align:left;min-height:2.3em}
-.ctl input[type=date]::-webkit-date-and-time-value{text-align:left}
+.ctl input[type=date],.ctl input[type=time],.ctl input[type=datetime-local]{text-align:left;min-height:2.3em}
+.ctl input[type=date]::-webkit-date-and-time-value,.ctl input[type=time]::-webkit-date-and-time-value,.ctl input[type=datetime-local]::-webkit-date-and-time-value{text-align:left}
 .ctl.short{max-width:15em}
 .ctl.affix{gap:0;border-bottom:1px solid var(--line)}
 .ctl.affix input{border-bottom:0!important}
@@ -368,13 +368,14 @@ function handleError(res,op){
 // ---------------------------------------------------------------------------
 // Edit state
 // ---------------------------------------------------------------------------
-// f.store is the storage type (string, integer, float, boolean); f.type the input (text, textarea, date, int, float, bool, select).
+// f.store is the storage type (string, integer, float, boolean); f.type the input (text, textarea, date, int, ts, float, bool, select).
+// ts: Integer holding a Unix timestamp in seconds, f.format date | time | datetime, shown in the local time of the browser.
 function affix(f,s){return (f.prefix?f.prefix+' ':'')+s+(f.suffix?' '+f.suffix:'')}
 function editable(f){return f.key!=null||!f.form||f.form==='edit'}
 function inForm(f){return f.form!=='hidden'}
 function editValues(v){const o={};for(const f of S.fields)if(editable(f))o[f.id]=v[f.id];return o}
 function isBoolField(f){return f.store==='boolean'||(!f.store&&f.type==='bool')}
-function defaultValue(f){if(f.default!==undefined)return f.default;if(isBoolField(f))return false;if(f.type==='int'||f.type==='float'||f.store==='integer'||f.store==='float')return null;return ''}
+function defaultValue(f){if(f.default!==undefined)return f.default;if(isBoolField(f))return false;if(f.type==='int'||f.type==='ts'||f.type==='float'||f.store==='integer'||f.store==='float')return null;return ''}
 function isEmpty(f,v){if(isBoolField(f))return false;return v===null||v===undefined||String(v).trim()===''}
 // Converts the string value of a select element back to the storage type.
 function fromOption(f,str){
@@ -444,6 +445,28 @@ const collator=new Intl.Collator(undefined,{numeric:true,sensitivity:'base'});
 // Values offered by the list filter: the options, or yes/no for a Boolean without options.
 function filterOptions(f){return (f.options&&f.options.length)?f.options:(isBoolField(f)?[{value:true,label:T('Yes')},{value:false,label:T('No')}]:[])}
 function optLabel(f,v){const o=(f.options||[]).find(o=>String(o.value)===String(v));return o?o.label:(v==null?'':String(v))}
+const TS_DATE={day:'2-digit',month:'2-digit',year:'numeric'},TS_TIME={hour:'2-digit',minute:'2-digit'};
+const TS_FORMATS={date:new Intl.DateTimeFormat(undefined,TS_DATE),time:new Intl.DateTimeFormat(undefined,TS_TIME),datetime:new Intl.DateTimeFormat(undefined,{...TS_DATE,...TS_TIME})};
+const pad2=n=>String(n).padStart(2,'0');
+// Timestamp <-> value of the date/time inputs (local time).
+function tsToInput(f,v){
+ if(v===null||v===undefined||v==='')return '';
+ const d=new Date(v*1000),day=d.getFullYear()+'-'+pad2(d.getMonth()+1)+'-'+pad2(d.getDate()),time=pad2(d.getHours())+':'+pad2(d.getMinutes());
+ return f.format==='date'?day:f.format==='time'?time:day+'T'+time;
+}
+// A time alone keeps the date of the previous value (today for a new one); a date alone gets midnight.
+function inputToTs(f,s,prev){
+ if(!s)return null;
+ let d;
+ if(f.format==='time'){
+  const m=/^(\d{2}):(\d{2})/.exec(s);if(!m)return null;
+  d=prev!=null&&prev!==''?new Date(prev*1000):new Date();d.setHours(+m[1],+m[2],0,0);
+ }else{
+  const m=/^(\d{4})-(\d{2})-(\d{2})(?:T(\d{2}):(\d{2}))?/.exec(s);if(!m)return null;
+  d=new Date(+m[1],m[2]-1,+m[3],+(m[4]||0),+(m[5]||0));
+ }
+ return Math.floor(d.getTime()/1000);
+}
 function fmt(f,v){
  if(v===null||v===undefined)return '';
  switch(f.type){
@@ -452,6 +475,7 @@ function fmt(f,v){
   case 'date':{const m=/^(\d{4})-(\d{2})-(\d{2})$/.exec(v);return m?new Date(+m[1],m[2]-1,+m[3]).toLocaleDateString(undefined,{day:'2-digit',month:'2-digit',year:'numeric'}):''}
   case 'float':{const d=f.digits??2;return affix(f,Number(v).toLocaleString(undefined,{minimumFractionDigits:d,maximumFractionDigits:d}))}
   case 'int':return affix(f,Number(v).toLocaleString(undefined,{useGrouping:false}));
+  case 'ts':return (TS_FORMATS[f.format]||TS_FORMATS.datetime).format(new Date(v*1000));
   case 'textarea':{const s=String(v).split('\n')[0];return s.length>80?s.slice(0,80)+'…':s}
   default:return String(v);
  }
@@ -460,7 +484,7 @@ function cmp(f,a,b){
  const ea=isEmpty(f,a),eb=isEmpty(f,b);
  if(ea||eb)return ea===eb?0:(ea?1:-1);
  switch(f.type){
-  case 'int':case 'float':return a-b;
+  case 'int':case 'ts':case 'float':return a-b;
   case 'bool':return (a?1:0)-(b?1:0);
   case 'date':return a<b?-1:a>b?1:0;
   case 'select':{const o=f.options||[],ia=o.findIndex(x=>String(x.value)===String(a)),ib=o.findIndex(x=>String(x.value)===String(b));return ia-ib}
@@ -510,7 +534,7 @@ function renderFilter(){
 function renderList(){
  const cols=listColumns(),rows=visibleRows(),prim=S.sort[0];
  $('thead').replaceChildren(el('tr',null,cols.map(f=>{
-  const num=f.type==='int'||f.type==='float';
+  const num=f.type==='int'||f.type==='ts'||f.type==='float';
   const arrow=prim&&prim.id===f.id?(prim.dir>0?'▲':'▼'):'';
   return el('th',{class:num?'num':f.type==='bool'?'bool':'',onclick:()=>sortBy(f.id),title:T('Sort by {0}',f.listLabel||f.label)},(f.listLabel||f.label)+' ',el('span',{class:'arrow',text:arrow}));
  })));
@@ -520,7 +544,7 @@ function renderList(){
  $('tbody').replaceChildren(...rows.slice(0,S.limit).map(r=>el('tr',{
    class:r.k===S.sel?'sel':'','data-key':r.k,
    onclick:()=>{if(r.k!==S.sel||!S.draft)guard(()=>openRecord(r.k));else setView('detail')}
-  },cols.map(f=>el('td',{class:f.type==='int'||f.type==='float'?'num':f.type==='bool'?'bool':'',text:fmt(f,r.v[f.id]),title:f.type==='textarea'||f.type==='text'?String(r.v[f.id]??''):null})))),
+  },cols.map(f=>el('td',{class:f.type==='int'||f.type==='ts'||f.type==='float'?'num':f.type==='bool'?'bool':'',text:fmt(f,r.v[f.id]),title:f.type==='textarea'||f.type==='text'?String(r.v[f.id]??''):null})))),
   more>0?el('tr',{class:'more'},el('td',{colspan:cols.length},el('button',{type:'button',class:'btn',text:T('Show {0} more',Math.min(PAGE,more)),onclick:()=>{S.limit+=PAGE;renderList()}}))):'');
  $('listEmpty').classList.toggle('hidden',rows.length>0);
  const total=S.records.size;
@@ -600,6 +624,10 @@ function fieldRow(f,index){
    n.value=v==null?'':String(v);
    n.addEventListener('input',()=>set(n.value===''?null:(f.type==='int'?parseInt(n.value,10):parseFloat(n.value))));ctl=n;break;
   }
+  case 'ts':{
+   const i=el('input',{type:f.format==='date'?'date':f.format==='time'?'time':'datetime-local',id});i.value=tsToInput(f,v);
+   i.addEventListener('input',()=>set(inputToTs(f,i.value,d.values[f.id])));ctl=i;break;
+  }
   case 'date':{
    const i=el('input',{type:'date',id});i.value=v||'';i.addEventListener('input',()=>set(i.value));ctl=i;break;
   }
@@ -615,7 +643,7 @@ function fieldRow(f,index){
  const invalid=d.invalid.has(f.id);
  const row=el('div',{class:'field'+(f.separator&&index>0?' sep':'')+(f.type==='textarea'?' top':'')+(invalid?' invalid':'')},
   el('label',{for:id},f.label,req?el('span',{class:'req',text:'*'}):null),
-  el('div',{class:'ctl'+(['int','float','date'].includes(f.type)?' short':'')+((f.prefix||f.suffix)&&f.type!=='bool'?' affix':'')},f.prefix&&f.type!=='bool'?el('span',{class:'prefix',text:f.prefix}):null,ctl,f.suffix&&f.type!=='bool'?el('span',{class:'suffix',text:f.suffix}):null),
+  el('div',{class:'ctl'+(['int','ts','float','date'].includes(f.type)?' short':'')+((f.prefix||f.suffix)&&f.type!=='bool'?' affix':'')},f.prefix&&f.type!=='bool'?el('span',{class:'prefix',text:f.prefix}):null,ctl,f.suffix&&f.type!=='bool'?el('span',{class:'suffix',text:f.suffix}):null),
   invalid?el('div',{class:'err',text:errorText(f)}):null);
  return row;
 }

@@ -10,8 +10,10 @@
  * public API speaks field names.
  *
  * Field types follow Symcon: String, Integer, Float, Boolean. A String is
- * shown single-line, multi-line or as date. String, Integer and Boolean
- * fields with options become a selection.
+ * shown single-line, multi-line or as date (YYYY-MM-DD). An Integer is shown
+ * as number, date, time or date and time; the last three hold a Unix
+ * timestamp in seconds. String, Integer and Boolean fields with options
+ * become a selection.
  *
  * Configuration form: the edit dialog of the two lists is built by the list
  * parameter "form" (PHP code run by Symcon when the dialog opens, with the
@@ -37,7 +39,14 @@ class DataTable extends IPSModuleStrict
     private const LOCK_TIMEOUT = 5000;
     private const CHUNK_BYTES = 262144;    // records per tile message, well below Symcon's 1 MB
     private const TYPES = ['string', 'integer', 'float', 'boolean'];
-    private const FORMATS = ['line', 'multiline', 'date'];
+    /** Display formats per type; 'line' is the plain display (Integer: number). */
+    private const FORMATS = [
+        'string'  => ['line', 'multiline', 'date'],
+        'integer' => ['line', 'date', 'time', 'datetime'],
+        'float'   => ['line'],
+        'boolean' => ['line']
+    ];
+    private const TIME_FORMATS = ['date', 'time', 'datetime'];
 
     // Result status of the script functions.
     private const ST_OK = 0;
@@ -597,12 +606,14 @@ class DataTable extends IPSModuleStrict
             $Elements[] = $Element;
         }
         $Table = [];
+        $FormatOptions = [];
         foreach (self::TYPES as $Type) {
-            foreach (self::FORMATS as $Format) {
+            foreach (self::FORMATS[$Type] as $Format) {
                 foreach ([0, 1] as $HasOptions) {
                     $Table[$Type][$Format][$HasOptions] = $this->DialogVisibility($IsKey, $Type, $Format, (bool)$HasOptions);
                 }
             }
+            $FormatOptions[$Type] = $this->FormatOptions($IsKey, $Type);
         }
         // onChange of type, display and options; values not passed by Symcon fall back to the row.
         $Script = "IPS_RequestAction(\$id, 'Dialog', json_encode(['list' => '" . ($IsKey ? 'keys' : 'data') . "', "
@@ -620,10 +631,12 @@ class DataTable extends IPSModuleStrict
             . '$Table = ' . var_export($Table, true) . ';' . "\n"
             . '$Types = isset($Table[$T]) ? $Table[$T] : $Table[\'string\'];' . "\n"
             . '$V = (isset($Types[$F]) ? $Types[$F] : $Types[\'line\'])[trim($O) !== \'\' ? 1 : 0];' . "\n"
+            . '$FO = ' . var_export($FormatOptions, true) . ';' . "\n"
             . '$Script = sprintf(' . var_export($Script, true) . ', var_export($T, true), var_export($F, true), var_export($O, true));' . "\n"
             . '$E = ' . var_export($Elements, true) . ';' . "\n"
             . 'foreach ($E as &$X) {' . "\n"
             . '    if (isset($V[$X[\'name\']])) { $X[\'visible\'] = $V[$X[\'name\']]; }' . "\n"
+            . '    if ($X[\'name\'] === \'Format\' && isset($FO[$T])) { $X[\'options\'] = $FO[$T]; }' . "\n"
             . '    if (in_array($X[\'name\'], [\'Type\', \'Format\', \'Options\'], true)) { $X[\'onChange\'] = $Script; }' . "\n"
             . '}' . "\n"
             . 'return $E;';
@@ -638,26 +651,55 @@ class DataTable extends IPSModuleStrict
         }
         $IsKey = ($Request['list'] ?? '') === 'keys';
         $Type = in_array($Request['type'] ?? '', self::TYPES, true) ? (string)$Request['type'] : 'string';
-        $Format = (string)($Request['format'] ?? '');
+        $Format = $this->NormalizeFormat($Type, (string)($Request['format'] ?? ''));
+        if ($IsKey && $Format === 'multiline') {
+            $Format = 'line';
+        }
         $HasOptions = trim((string)($Request['options'] ?? '')) !== '';
+        // The choice of display depends on the type; the value follows when it does not fit.
+        $this->UpdateFormField('Format', 'options', json_encode($this->FormatOptions($IsKey, $Type)));
+        $this->UpdateFormField('Format', 'value', $Format);
         foreach ($this->DialogVisibility($IsKey, $Type, $Format, $HasOptions) as $Column => $Visible) {
             $this->UpdateFormField($Column, 'visible', $Visible);
         }
     }
 
+    /** Display format that applies to the type ('line' if it does not fit). */
+    private function NormalizeFormat(string $Type, string $Format): string
+    {
+        return in_array($Format, self::FORMATS[$Type] ?? ['line'], true) ? $Format : 'line';
+    }
+
+    /** Choices of the display select for a type (translated). */
+    private function FormatOptions(bool $IsKey, string $Type): array
+    {
+        $Captions = $Type === 'integer'
+            ? ['line' => 'Number', 'date' => 'Date', 'time' => 'Time', 'datetime' => 'Date and time']
+            : ['line' => 'Single line', 'multiline' => 'Multi-line', 'date' => 'Date'];
+        $Options = [];
+        foreach (self::FORMATS[$Type] ?? ['line'] as $Format) {
+            if ($IsKey && $Format === 'multiline') {
+                continue;
+            }
+            $Options[] = ['caption' => $this->Translate($Captions[$Format]), 'value' => $Format];
+        }
+        return $Options;
+    }
+
     /** Type dependent columns of the dialog and whether they apply. */
     private function DialogVisibility(bool $IsKey, string $Type, string $Format, bool $HasOptions): array
     {
-        $Format = $Type === 'string' && in_array($Format, self::FORMATS, true) ? $Format : 'line';
-        $CanHaveOptions = $Type === 'integer' || $Type === 'boolean' || ($Type === 'string' && $Format === 'line');
+        $Format = $this->NormalizeFormat($Type, $Format);
+        $CanHaveOptions = $Type === 'boolean' || (($Type === 'integer' || $Type === 'string') && $Format === 'line');
+        $Number = $Type === 'float' || ($Type === 'integer' && $Format === 'line');
         $Visible = [
-            'Format'  => $Type === 'string',
+            'Format'  => $Type === 'string' || $Type === 'integer',
             'Options' => $CanHaveOptions,
             'Filter'  => $Type === 'boolean' || ($CanHaveOptions && $HasOptions),
-            'Min'     => $Type === 'float' || ($Type === 'integer' && !$HasOptions),
-            'Max'     => $Type === 'float' || ($Type === 'integer' && !$HasOptions),
-            'Prefix'  => $Type === 'integer' || $Type === 'float',
-            'Suffix'  => $Type === 'integer' || $Type === 'float',
+            'Min'     => $Number && !($Type === 'integer' && $HasOptions),
+            'Max'     => $Number && !($Type === 'integer' && $HasOptions),
+            'Prefix'  => $Number,
+            'Suffix'  => $Number,
             'Digits'  => $Type === 'float'
         ];
         if ($IsKey) {
@@ -675,7 +717,10 @@ class DataTable extends IPSModuleStrict
         $Row = array_merge(self::ROW_DEFAULTS, $Row);
         $Parts = [];
         $Options = $this->ParseOptions((string)$Row['Options']);
-        if (count($Options) > 0 && $Row['Type'] !== 'float') {
+        $Format = $this->NormalizeFormat((string)$Row['Type'], (string)$Row['Format']);
+        if ($Row['Type'] === 'integer' && $Format !== 'line') {
+            $Parts[] = $this->Translate(['date' => 'Date', 'time' => 'Time', 'datetime' => 'Date and time'][$Format]);
+        } elseif (count($Options) > 0 && $Row['Type'] !== 'float') {
             $Parts[] = sprintf($this->Translate('Selection (%d)'), count($Options));
         } elseif ($Row['Type'] === 'string') {
             $Parts[] = $this->Translate(['line' => 'Single line', 'multiline' => 'Multi-line', 'date' => 'Date'][$Row['Format']] ?? 'Single line');
@@ -689,7 +734,7 @@ class DataTable extends IPSModuleStrict
                 $Parts[] = ($Row['Min'] !== '' ? $Row['Min'] : '…') . ' – ' . ($Row['Max'] !== '' ? $Row['Max'] : '…');
             }
         }
-        if ($Row['Prefix'] !== '' || $Row['Suffix'] !== '') {
+        if (($Row['Prefix'] !== '' || $Row['Suffix'] !== '') && ($Row['Type'] === 'float' || ($Row['Type'] === 'integer' && $Format === 'line'))) {
             $Parts[] = trim($Row['Prefix'] . ' … ' . $Row['Suffix']);
         }
         if ($Row['Default'] !== '') {
@@ -818,7 +863,8 @@ class DataTable extends IPSModuleStrict
             if (!in_array($Store, self::TYPES, true)) {
                 return [null, $Name . ': ' . $this->Translate('Unknown type.')];
             }
-            $Format = $Store === 'string' && in_array($Row['Format'], self::FORMATS, true) ? (string)$Row['Format'] : 'line';
+            $Format = $this->NormalizeFormat($Store, (string)$Row['Format']);
+            $IsTime = $Store === 'integer' && in_array($Format, self::TIME_FORMATS, true);
             if ($KeyPos !== null && $Format === 'multiline') {
                 return [null, $Name . ': ' . $this->Translate('A multi-line text cannot be part of the key.')];
             }
@@ -836,8 +882,8 @@ class DataTable extends IPSModuleStrict
                 'form'          => $KeyPos === null && in_array($Row['Form'], ['read', 'hidden'], true) ? (string)$Row['Form'] : 'edit',
                 'tab'           => $KeyPos === null ? trim((string)$Row['Tab']) : '',
                 'listLabel'     => trim((string)$Row['ListLabel']),
-                'prefix'        => in_array($Store, ['integer', 'float'], true) ? trim((string)$Row['Prefix']) : '',
-                'suffix'        => in_array($Store, ['integer', 'float'], true) ? trim((string)$Row['Suffix']) : '',
+                'prefix'        => in_array($Store, ['integer', 'float'], true) && !$IsTime ? trim((string)$Row['Prefix']) : '',
+                'suffix'        => in_array($Store, ['integer', 'float'], true) && !$IsTime ? trim((string)$Row['Suffix']) : '',
                 'digits'        => max(0, min(6, (int)$Row['Digits'])),
                 'rows'          => max(1, min(20, (int)$Row['Rows'])),
                 'caseSensitive' => $KeyPos !== null && !empty($Row['CaseSensitive']),
@@ -849,7 +895,10 @@ class DataTable extends IPSModuleStrict
 
             // Options make String (single line), Integer and Boolean a selection.
             $OptionText = trim((string)$Row['Options']);
-            $CanHaveOptions = $Store === 'integer' || $Store === 'boolean' || ($Store === 'string' && $Format === 'line');
+            $CanHaveOptions = $Store === 'boolean' || (($Store === 'integer' || $Store === 'string') && $Format === 'line');
+            if ($IsTime) {
+                $Field['format'] = $Format;
+            }
             if ($OptionText !== '' && $CanHaveOptions) {
                 foreach ($this->ParseOptions($OptionText) as $Option) {
                     [$Ok, $Value] = $this->CastValue($Field, $Option['value']);
@@ -864,7 +913,7 @@ class DataTable extends IPSModuleStrict
                 }
             }
             $Field['type'] = count($Field['options']) > 0 ? 'select' : match ($Store) {
-                'integer' => 'int',
+                'integer' => $IsTime ? 'ts' : 'int',
                 'float'   => 'float',
                 'boolean' => 'bool',
                 default   => ['line' => 'text', 'multiline' => 'textarea', 'date' => 'date'][$Format]
@@ -1018,6 +1067,9 @@ class DataTable extends IPSModuleStrict
                 if (is_bool($Value)) {
                     return [true, $Value ? 1 : 0];
                 }
+                if (is_string($Value) && in_array($Field['format'] ?? '', self::TIME_FORMATS, true) && !is_numeric(trim($Value))) {
+                    return $this->ParseTime(trim($Value));
+                }
                 $Value = str_replace(',', '.', trim((string)$Value));
                 if (!is_numeric($Value) || (float)$Value != (int)$Value) {
                     return [false, null];
@@ -1054,6 +1106,26 @@ class DataTable extends IPSModuleStrict
                 }
                 return [true, $Value];
         }
+    }
+
+    /**
+     * Text to Unix timestamp for Integer fields shown as date or time:
+     * "2026-12-19", "19.12.2026", "2026-12-19 14:30", "19.12.2026 14:30",
+     * "14:30" (today) and whatever strtotime() understands, in the time zone
+     * of Symcon.
+     */
+    private function ParseTime(string $Text): array
+    {
+        if (preg_match('/^(\d{1,2})\.(\d{1,2})\.(\d{4})(.*)$/', $Text, $M)) {
+            if (!checkdate((int)$M[2], (int)$M[1], (int)$M[3])) {
+                return [false, null];
+            }
+            $Text = sprintf('%04d-%02d-%02d%s', $M[3], $M[2], $M[1], $M[4]);
+        } elseif (preg_match('/^(\d{4})-(\d{2})-(\d{2})/', $Text, $M) && !checkdate((int)$M[2], (int)$M[3], (int)$M[1])) {
+            return [false, null];
+        }
+        $Time = strtotime($Text);
+        return $Time === false ? [false, null] : [true, $Time];
     }
 
     /**
