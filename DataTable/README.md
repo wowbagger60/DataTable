@@ -171,6 +171,7 @@ field.
 | 201 | Field definition is invalid (the reason is shown in the form) |
 | 202 | No fields defined yet |
 | 203 | Data does not match the new field definition |
+| 204 | Data store (media object) is missing, unreadable or not writable |
 
 ## 7. Script functions
 
@@ -230,6 +231,7 @@ Every change is shown immediately in all open tiles.
 | 6 | Unknown field |
 | 7 | Required field empty |
 | 10 | Data store locked |
+| 11 | Data store not readable or not writable |
 | 12 | Invalid import data |
 | 13 | Duplicate key in the import |
 
@@ -239,11 +241,29 @@ of the field definition. An event on this variable reacts to every change.
 
 ## 8. Limits
 
-The records are stored in the instance as one JSON value; every save writes it
-completely, and the tile receives the whole table (in parts, because Symcon
+The records are stored as one JSON text in a hidden media object below the
+instance, in the file `media/DataTable_<InstanceID>_<MediaID>.json`. Every save
+writes it completely, and the tile receives the whole table (in parts, because Symcon
 limits a single tile message to 1 MB). Several thousand records
 work well; the practical limit depends on the length of the records and on the
 device showing the tile. DataTable is not a replacement for a database.
+
+**Media object:** Do not delete, move or edit it. If it is missing or damaged,
+the instance shows status 204 and rejects every change instead of continuing
+with an empty table. A backup must include the `media` directory.
+
+**Update from build 3 or older:** The records are moved to the media object
+automatically. If that fails, they stay unchanged in the instance (status 204),
+and the next Apply tries again. An older build no longer shows the data after
+the update, so make a backup first.
+
+**Copying an instance:** Every instance has its own file. Whether a copy
+contains the records depends on whether Symcon copies the media object as well;
+otherwise it starts empty. Use `DATAT_Export()` and `DATAT_Import()` to transfer
+the records.
+
+**Deleting an instance:** The module does not delete the media object and its
+file itself. If they are left behind, they can be deleted manually.
 
 ## 9. Support
 
@@ -251,6 +271,11 @@ This module is free of charge. Donations to support the author are gratefully
 accepted: PayPal to ueli.schweizer@cassanis.fr
 
 ## 10. Changelog
+
+**1.2 Build 4:** The records are now stored in a media object instead of the
+instance; existing ones are moved automatically. An unreadable data store is
+reported and never overwritten. Make a backup before the update (see
+[Limits](#8-limits)).
 
 **1.2 Build 3:** Integer fields can be displayed and edited as date, time or date
 and time (Unix timestamp).

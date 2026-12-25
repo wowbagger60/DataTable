@@ -549,6 +549,11 @@
             "code": 203,
             "icon": "error",
             "caption": "Data does not match the new field definition"
+        },
+        {
+            "code": 204,
+            "icon": "error",
+            "caption": "Data store (media object) is missing, unreadable or not writable"
         }
     ]
 }

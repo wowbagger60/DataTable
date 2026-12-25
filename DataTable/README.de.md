@@ -179,6 +179,7 @@ korrigieren, z. B. mit einem Standardwert für ein neues Schlüsselfeld.
 | 201 | Felddefinition ist ungültig (der Grund steht im Formular) |
 | 202 | Noch keine Felder definiert |
 | 203 | Daten passen nicht zur neuen Felddefinition |
+| 204 | Datenspeicher (Media-Objekt) fehlt, ist nicht lesbar oder nicht beschreibbar |
 
 ## 7. Scriptfunktionen
 
@@ -240,6 +241,7 @@ Jede Änderung erscheint sofort in allen offenen Kacheln.
 | 6 | Unbekanntes Feld |
 | 7 | Pflichtfeld leer |
 | 10 | Datenspeicher blockiert |
+| 11 | Datenspeicher nicht lesbar oder nicht beschreibbar |
 | 12 | Ungültige Importdaten |
 | 13 | Doppelter Schlüssel im Import |
 
@@ -250,12 +252,32 @@ auf jede Änderung.
 
 ## 8. Grenzen
 
-Die Datensätze liegen als ein JSON-Wert in der Instanz; jedes Speichern
-schreibt ihn vollständig, und die Kachel erhält die ganze Tabelle (in Teilen,
+Die Datensätze liegen als ein JSON-Text in einem versteckten Media-Objekt
+unterhalb der Instanz, in der Datei `media/DataTable_<InstanzID>_<MediaID>.json`.
+Jedes Speichern schreibt sie vollständig, und die Kachel erhält die ganze Tabelle (in Teilen,
 weil Symcon eine einzelne Kachelmeldung auf 1 MB begrenzt). Mehrere
 tausend Datensätze sind problemlos; die praktische Grenze hängt von der Länge
 der Datensätze und vom Gerät ab, auf dem die Kachel läuft. DataTable ist kein
 Ersatz für eine Datenbank.
+
+**Media-Objekt:** Nicht löschen, verschieben oder von Hand ändern. Fehlt es oder
+ist es beschädigt, zeigt die Instanz den Status 204 und lehnt jede Änderung ab,
+statt mit einer leeren Tabelle weiterzuarbeiten. Ein Backup muss auch das
+Verzeichnis `media` enthalten.
+
+**Update von Build 3 oder älter:** Die Datensätze werden beim Update automatisch
+in das Media-Objekt übernommen. Gelingt das nicht, bleiben sie unverändert in
+der Instanz (Status 204), und das nächste Übernehmen versucht es erneut. Ein
+älterer Build zeigt die Daten nach dem Update nicht mehr an; vorher deshalb ein
+Backup machen.
+
+**Instanz kopieren:** Jede Instanz hat ihre eigene Datei. Ob eine Kopie die
+Datensätze enthält, hängt davon ab, ob Symcon das Media-Objekt mitkopiert; sonst
+beginnt sie leer. Mit `DATAT_Export()` und `DATAT_Import()` lassen sich die
+Datensätze übertragen.
+
+**Instanz löschen:** Das Modul löscht das Media-Objekt und seine Datei nicht
+selbst. Bleiben sie zurück, können sie von Hand gelöscht werden.
 
 ## 9. Unterstützung
 
@@ -263,6 +285,11 @@ Dieses Modul ist kostenlos. Schenkungen als Unterstützung für den Autor werden
 gerne angenommen: PayPal an ueli.schweizer@cassanis.fr
 
 ## 10. Änderungen
+
+**1.2 Build 4:** Die Datensätze liegen neu in einem Media-Objekt statt in der
+Instanz; bestehende werden automatisch übernommen. Ein nicht lesbarer
+Datenspeicher wird gemeldet und nie überschrieben. Vor dem Update ein Backup
+machen (siehe [Grenzen](#8-grenzen)).
 
 **1.2 Build 3:** Integer-Felder lassen sich als Datum, Zeit oder Datum und Zeit
 (Unix-Zeitstempel) darstellen und bearbeiten.
