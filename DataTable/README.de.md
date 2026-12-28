@@ -286,6 +286,10 @@ gerne angenommen: PayPal an ueli.schweizer@cassanis.fr
 
 ## 10. Änderungen
 
+**1.2 Build 5:** Die Instanz übernimmt ihre Konfiguration nicht mehr verschachtelt
+(`IPS_ApplyChanges` innerhalb von `ApplyChanges`), was neue Symcon-Versionen
+ablehnen.
+
 **1.2 Build 4:** Die Datensätze liegen neu in einem Media-Objekt statt in der
 Instanz; bestehende werden automatisch übernommen. Ein nicht lesbarer
 Datenspeicher wird gemeldet und nie überschrieben. Vor dem Update ein Backup

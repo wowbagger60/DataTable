@@ -272,6 +272,9 @@ accepted: PayPal to ueli.schweizer@cassanis.fr
 
 ## 10. Changelog
 
+**1.2 Build 5:** The instance no longer applies its configuration nested
+(`IPS_ApplyChanges` within `ApplyChanges`), which new Symcon versions refuse.
+
 **1.2 Build 4:** The records are now stored in a media object instead of the
 instance; existing ones are moved automatically. An unreadable data store is
 reported and never overwritten. Make a backup before the update (see

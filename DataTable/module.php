@@ -140,7 +140,8 @@ class DataTable extends IPSModuleStrict
         }
 
         // New rows get their ID (a field moved between the lists keeps the ID of
-        // its name) and every row its summary. Stored, then applied once more.
+        // its name) and every row its summary. The instance works with them right
+        // away; StoreRows() saves them in the configuration afterwards.
         $Keys = $this->ReadRows('KeyFields');
         $Fields = $this->ReadRows('DataFields');
         $Changed = $this->AssignFieldIDs($Keys, $Fields);
@@ -156,10 +157,7 @@ class DataTable extends IPSModuleStrict
         }
         unset($Rows);
         if ($Changed) {
-            IPS_SetProperty($this->InstanceID, 'KeyFields', json_encode($Keys, JSON_UNESCAPED_UNICODE));
-            IPS_SetProperty($this->InstanceID, 'DataFields', json_encode($Fields, JSON_UNESCAPED_UNICODE));
-            IPS_ApplyChanges($this->InstanceID);
-            return;
+            $this->StoreRows(['KeyFields' => $Keys, 'DataFields' => $Fields]);
         }
 
         $Error = $this->PrepareStore();
@@ -847,6 +845,31 @@ class DataTable extends IPSModuleStrict
             }
         }
         return $Result;
+    }
+
+    /**
+     * Saves completed rows in the configuration. Symcon refuses IPS_ApplyChanges
+     * of an instance within its own ApplyChanges, so a timer does it afterwards,
+     * unless the lists have been changed again meanwhile.
+     */
+    private function StoreRows(array $Lists): void
+    {
+        $Conditions = [];
+        $Changes = [];
+        foreach ($Lists as $Property => $Rows) {
+            $Conditions[] = sprintf(
+                "IPS_GetProperty(%d, '%s') === %s",
+                $this->InstanceID, $Property, var_export($this->ReadPropertyString($Property), true)
+            );
+            $Changes[] = sprintf(
+                "IPS_SetProperty(%d, '%s', %s);",
+                $this->InstanceID, $Property, var_export((string)json_encode($Rows, JSON_UNESCAPED_UNICODE), true)
+            );
+        }
+        $this->RegisterOnceTimer('StoreRows', sprintf(
+            'if (%s) { %s IPS_ApplyChanges(%d); }',
+            implode(' && ', $Conditions), implode(' ', $Changes), $this->InstanceID
+        ));
     }
 
     /**
