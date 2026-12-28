@@ -1,6 +1,6 @@
 # DataTable
 
-[Deutsch](README.de.md) | English
+English | [Deutsch](README.de.md) | [Français](README.fr.md) | [Português (Brasil)](README.pt.md)
 
 IP-Symcon library by Ueli Schweizer / Cassanis Automation.
 

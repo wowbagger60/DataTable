@@ -1,6 +1,6 @@
 # DataTable
 
-[Deutsch](README.de.md) | English
+English | [Deutsch](README.de.md) | [Français](README.fr.md) | [Português (Brasil)](README.pt.md)
 
 Module for the IP-Symcon tile visualization by Ueli Schweizer / Cassanis Automation.
 Prefix: `DATAT`.
@@ -148,7 +148,8 @@ If a script changes only read-only or hidden fields, this is not a conflict:
 the tile takes over the new values and keeps the input in the editable fields.
 
 The tile uses the colors of the visualization, including dark mode. Texts
-follow the IP-Symcon language (English, German). Numbers and dates are shown in
+follow the IP-Symcon language (English, German, French, Brazilian
+Portuguese). Numbers and dates are shown in
 the format of the system on which the tile is displayed. Option labels are
 user data and are shown as entered.
 
@@ -257,13 +258,12 @@ automatically. If that fails, they stay unchanged in the instance (status 204),
 and the next Apply tries again. An older build no longer shows the data after
 the update, so make a backup first.
 
-**Copying an instance:** Every instance has its own file. Whether a copy
-contains the records depends on whether Symcon copies the media object as well;
-otherwise it starts empty. Use `DATAT_Export()` and `DATAT_Import()` to transfer
-the records.
+**Copying an instance:** The copy gets its own media object with its own file and
+contains all records of the original. After that, the two instances are
+independent of each other.
 
-**Deleting an instance:** The module does not delete the media object and its
-file itself. If they are left behind, they can be deleted manually.
+**Deleting an instance:** Symcon moves the file with the records to the directory
+`deleted`.
 
 ## 9. Support
 
@@ -271,6 +271,8 @@ This module is free of charge. Donations to support the author are gratefully
 accepted: PayPal to ueli.schweizer@cassanis.fr
 
 ## 10. Changelog
+
+**1.2 Build 6:** Texts and documentation in French and Brazilian Portuguese.
 
 **1.2 Build 5:** The instance no longer applies its configuration nested
 (`IPS_ApplyChanges` within `ApplyChanges`), which new Symcon versions refuse.

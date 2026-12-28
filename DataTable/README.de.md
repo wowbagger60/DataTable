@@ -1,6 +1,6 @@
 # DataTable
 
-Deutsch | [English](README.md)
+[English](README.md) | Deutsch | [Français](README.fr.md) | [Português (Brasil)](README.pt.md)
 
 Modul für die IP-Symcon Kachel-Visualisierung von Ueli Schweizer / Cassanis Automation.
 Präfix: `DATAT`.
@@ -155,7 +155,8 @@ Konflikt: Die Kachel übernimmt die neuen Werte, und die Eingaben in den
 editierbaren Feldern bleiben erhalten.
 
 Die Kachel übernimmt die Farben der Visualisierung, auch im Dunkelmodus. Die
-Texte folgen der Spracheinstellung von IP-Symcon (Deutsch, Englisch). Zahlen
+Texte folgen der Spracheinstellung von IP-Symcon (Deutsch, Englisch,
+Französisch, brasilianisches Portugiesisch). Zahlen
 und Datum erscheinen im Format des Systems, auf dem die Kachel angezeigt wird.
 Die Bezeichnungen der Optionen sind Benutzerdaten und erscheinen wie erfasst.
 
@@ -271,13 +272,12 @@ der Instanz (Status 204), und das nächste Übernehmen versucht es erneut. Ein
 älterer Build zeigt die Daten nach dem Update nicht mehr an; vorher deshalb ein
 Backup machen.
 
-**Instanz kopieren:** Jede Instanz hat ihre eigene Datei. Ob eine Kopie die
-Datensätze enthält, hängt davon ab, ob Symcon das Media-Objekt mitkopiert; sonst
-beginnt sie leer. Mit `DATAT_Export()` und `DATAT_Import()` lassen sich die
-Datensätze übertragen.
+**Instanz kopieren:** Die Kopie erhält ein eigenes Media-Objekt mit einer eigenen
+Datei und enthält alle Datensätze des Originals. Danach sind beide Instanzen
+unabhängig voneinander.
 
-**Instanz löschen:** Das Modul löscht das Media-Objekt und seine Datei nicht
-selbst. Bleiben sie zurück, können sie von Hand gelöscht werden.
+**Instanz löschen:** Symcon verschiebt die Datei mit den Datensätzen in das
+Verzeichnis `deleted`.
 
 ## 9. Unterstützung
 
@@ -285,6 +285,9 @@ Dieses Modul ist kostenlos. Schenkungen als Unterstützung für den Autor werden
 gerne angenommen: PayPal an ueli.schweizer@cassanis.fr
 
 ## 10. Änderungen
+
+**1.2 Build 6:** Texte und Dokumentation auf Französisch und brasilianischem
+Portugiesisch.
 
 **1.2 Build 5:** Die Instanz übernimmt ihre Konfiguration nicht mehr verschachtelt
 (`IPS_ApplyChanges` innerhalb von `ApplyChanges`), was neue Symcon-Versionen
